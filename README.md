@@ -4,6 +4,8 @@ Aplicación interactiva para consultar el mercado chileno de tasas, monedas, inf
 
 Usa solo datos públicos y gratuitos, y la matemática del paquete `cuantbanca`, validada contra QuantLib, el Banco Central y la Reserva Federal en [finanzas-cuantitativas-banca](https://github.com/yerkocp28/finanzas-cuantitativas-banca).
 
+**[Abrir el monitor en Posit Connect Cloud](https://01a27a15-9675-cef9-40b3-1fef41967209.share.connect.posit.cloud/)**. Si estuvo inactivo, tarda unos segundos en despertar.
+
 ![Resumen del día](docs/captura_resumen.png)
 
 ## Qué tiene
@@ -98,7 +100,7 @@ python -m monitor.actualizar --completo   # toda la historia desde 2008
 ## Publicación
 
 1. En el repositorio de GitHub, agrega el secreto `BCCH_TOKEN` en *Settings → Secrets and variables → Actions*. Con eso se activa la actualización diaria.
-2. Publica la aplicación en un servicio con plan gratuito que acepte Shiny para Python desde GitHub, como Posit Connect Cloud, shinyapps.io o Hugging Face Spaces. Revisa los límites de cada plan. Si el servicio republica en cada cambio del repositorio, la actualización diaria también actualiza la aplicación.
+2. El monitor está publicado en [Posit Connect Cloud](https://01a27a15-9675-cef9-40b3-1fef41967209.share.connect.posit.cloud/). Para publicar una copia propia, usa un servicio con plan gratuito que acepte Shiny para Python desde GitHub, como Posit Connect Cloud, shinyapps.io o Hugging Face Spaces. Revisa los límites de cada plan. Si el servicio republica en cada cambio del repositorio, la actualización diaria también actualiza la aplicación.
 
 ## Aviso
 
