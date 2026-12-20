@@ -1,7 +1,8 @@
 name: Actualizar datos
 
 # Cada día hábil, después del cierre en Chile: descarga lo nuevo, arma el panel y lo guarda en el repositorio.
-# Requiere el secreto BCCH_TOKEN con el token gratuito de la API del Banco Central.
+# Requiere el secreto BCCH_TOKEN con el token gratuito de la API del Banco Central, y FRED_API_KEY con la clave
+# gratuita de FRED para el Tesoro de EE.UU. Sin FRED_API_KEY, el Tesoro conserva sus datos anteriores.
 on:
   schedule:
     - cron: "30 23 * * 1-5"
@@ -31,6 +32,7 @@ jobs:
       - name: Descargar datos y armar el panel
         env:
           BCCH_TOKEN: ${{ secrets.BCCH_TOKEN }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python -m monitor.actualizar
 
       - name: Pruebas

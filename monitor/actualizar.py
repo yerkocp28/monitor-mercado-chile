@@ -6,7 +6,9 @@ Uso:
     python -m monitor.actualizar --completo   # descarga todo desde 2008
 
 El token del Banco Central se lee desde la variable de entorno BCCH_TOKEN o
-desde un archivo .env en la raíz. La aplicación nunca descarga datos: solo lee
+desde un archivo .env en la raíz, y la clave de FRED desde FRED_API_KEY. Si
+FRED falla, se avisa y el Tesoro de EE.UU. conserva sus datos anteriores.
+La aplicación nunca descarga datos: solo lee
 ``datos/panel.csv``, así que no necesita claves para funcionar.
 """
 
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import tempfile
 import warnings
 from datetime import date, datetime, timedelta, timezone
@@ -43,10 +46,27 @@ def descargar_bcch(series: list[Serie], inicio: date, fin: date, cliente: bcch.C
     return pd.DataFrame(columnas)
 
 
+def _aviso(texto: str) -> None:
+    """Aviso en el registro y, dentro de GitHub Actions, también como anotación visible de la corrida."""
+    warnings.warn(texto, stacklevel=2)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::warning::{texto}", flush=True)
+
+
 def descargar_fred(series: list[Serie], inicio: date) -> pd.DataFrame:
+    """Series de FRED. Una que falla se omite con un aviso, para no perder los datos del Banco Central."""
+    columnas = {}
     with tempfile.TemporaryDirectory() as carpeta:
-        columnas = {s.columna: cargar_fred(s.codigo, carpeta, actualizar=True) for s in series}
-    return pd.DataFrame(columnas).loc[str(inicio):]
+        for serie in series:
+            try:
+                columnas[serie.columna] = cargar_fred(serie.codigo, carpeta, actualizar=True)
+            except Exception as error:  # noqa: BLE001 - FRED caído no debe frenar la actualización
+                _aviso(f"Se omite {serie.columna} ({serie.codigo}) y se conservan sus datos anteriores: {error}")
+    if not columnas:
+        return pd.DataFrame(index=pd.DatetimeIndex([], name="fecha"))
+    tabla = pd.DataFrame(columnas)
+    tabla.index = pd.DatetimeIndex(tabla.index, name="fecha")
+    return tabla.loc[str(inicio):]
 
 
 def armar_panel(crudo: pd.DataFrame, hasta: date) -> pd.DataFrame:
@@ -82,6 +102,11 @@ def actualizar(completo: bool = False, token: str | None = None) -> pd.DataFrame
         descargar_bcch([s for s in SERIES if s.fuente == "BCCh"], inicio_descarga, hoy, cliente),
         descargar_fred([s for s in SERIES if s.fuente == "FRED"], inicio_descarga),
     ], axis=1, sort=True)
+    # Una serie de FRED que no se pudo descargar conserva sus datos del panel anterior, en vez de borrarse.
+    if existente is not None:
+        for serie in SERIES:
+            if serie.fuente == "FRED" and serie.columna not in crudo and serie.columna in existente:
+                crudo[serie.columna] = existente[serie.columna].reindex(crudo.index)
     nuevo = armar_panel(crudo, hoy).loc[str(inicio):]
     if existente is not None:
         nuevo = pd.concat([existente.loc[: pd.Timestamp(inicio) - timedelta(days=1)], nuevo], sort=True)

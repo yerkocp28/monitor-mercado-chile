@@ -115,3 +115,45 @@ def test_la_aplicacion_carga():
 
     assert app.app is not None
     assert app.ULTIMA >= app.PRIMERA
+
+
+def test_descargar_fred_omite_la_serie_que_falla_con_un_aviso(monkeypatch):
+    from monitor import actualizar
+
+    def cargar_falso(codigo, carpeta, actualizar=False):
+        if codigo == "DGS10":
+            raise RuntimeError("403")
+        return pd.Series([4.3, 4.31], index=pd.DatetimeIndex(["2026-12-16", "2026-12-17"], name="fecha"), name=codigo)
+
+    monkeypatch.setattr(actualizar, "cargar_fred", cargar_falso)
+    series = [s for s in SERIES if s.fuente == "FRED" and s.codigo in ("DGS2", "DGS10")]
+    with pytest.warns(UserWarning, match="DGS10"):
+        tabla = actualizar.descargar_fred(series, date(2026, 12, 1))
+    assert [s.codigo for s in series if s.columna in tabla] == ["DGS2"]
+
+    monkeypatch.setattr(actualizar, "cargar_fred", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("403")))
+    with pytest.warns(UserWarning):
+        assert actualizar.descargar_fred(series, date(2026, 12, 1)).empty
+
+
+def test_actualizar_conserva_el_tesoro_anterior_si_fred_falla(tmp_path, monkeypatch):
+    from monitor import actualizar
+
+    dias = pd.bdate_range("2026-11-02", "2026-12-04", name="fecha")
+    ust = [s.columna for s in SERIES if s.fuente == "FRED"]
+    anterior = pd.DataFrame({"dolar": 950.0, "spc_2a": 5.1, **{c: 4.5 for c in ust}}, index=dias)
+    monkeypatch.setattr(actualizar, "CARPETA", tmp_path)
+    monkeypatch.setattr(actualizar, "PANEL", tmp_path / "panel.csv")
+    monkeypatch.setattr(actualizar, "METADATOS", tmp_path / "actualizacion.json")
+    anterior.to_csv(tmp_path / "panel.csv")
+
+    nuevos_dias = pd.bdate_range("2026-10-01", "2026-12-08", name="fecha")
+    bcch_falso = pd.DataFrame({"dolar": 960.0, "spc_2a": 5.2}, index=nuevos_dias)
+    monkeypatch.setattr(actualizar, "descargar_bcch", lambda *a, **k: bcch_falso)
+    monkeypatch.setattr(actualizar, "descargar_fred", lambda *a, **k: pd.DataFrame(index=pd.DatetimeIndex([], name="fecha")))
+    monkeypatch.setattr(actualizar.bcch, "ClienteBCCh", lambda *a, **k: object())
+    panel = actualizar.actualizar(token="x")
+    assert panel.index[-1] == pd.Timestamp("2026-12-08")
+    assert panel.loc["2026-12-04", ust].eq(4.5).all()
+    assert panel.loc["2026-12-08", ust].isna().all()
+    assert panel.loc["2026-12-08", "dolar"] == 960.0

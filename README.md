@@ -90,7 +90,7 @@ pytest                           # pruebas
 shiny run app.py                 # abre http://127.0.0.1:8000
 ```
 
-Para actualizar los datos a mano se necesita el token del Banco Central en la variable de entorno `BCCH_TOKEN` o en un archivo `.env` en la raíz, con la línea `BCCH_TOKEN=...`:
+Para actualizar los datos a mano se necesita el token del Banco Central en la variable de entorno `BCCH_TOKEN` o en un archivo `.env` en la raíz, con la línea `BCCH_TOKEN=...`. El Tesoro de EE.UU. viene de FRED, que pide la clave gratuita `FRED_API_KEY` (se solicita en fredaccount.stlouisfed.org); sin ella, esas tasas conservan sus datos anteriores:
 
 ```bash
 python -m monitor.actualizar              # últimos 45 días
@@ -99,7 +99,7 @@ python -m monitor.actualizar --completo   # toda la historia desde 2008
 
 ## Publicación
 
-1. En el repositorio de GitHub, agrega el secreto `BCCH_TOKEN` en *Settings → Secrets and variables → Actions*. Con eso se activa la actualización diaria.
+1. En el repositorio de GitHub, agrega los secretos `BCCH_TOKEN` y `FRED_API_KEY` en *Settings → Secrets and variables → Actions*. Con eso se activa la actualización diaria.
 2. El monitor está publicado en [Posit Connect Cloud](https://01a27a15-9675-cef9-40b3-1fef41967209.share.connect.posit.cloud/). Para publicar una copia propia, usa un servicio con plan gratuito que acepte Shiny para Python desde GitHub, como Posit Connect Cloud, shinyapps.io o Hugging Face Spaces. Revisa los límites de cada plan. Si el servicio republica en cada cambio del repositorio, la actualización diaria también actualiza la aplicación.
 
 ## Aviso
